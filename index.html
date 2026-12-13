@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7FFFD4">
+  <title>EcoPower - Smart Electricity Usage Simulator</title>
+  <link rel="stylesheet" href="style.css?v=20261207-2">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="script.js?v=20261207-2" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="#" aria-label="EcoPower dashboard">
+        <span class="brand-mark" aria-hidden="true">E</span>
+        <span><strong>EcoPower</strong><small>Smart Electricity Simulator</small></span>
+      </a>
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-button" type="button" aria-label="Switch to dark mode" title="Toggle theme">
+          <span id="themeIcon" aria-hidden="true">☾</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="storageNotice" class="storage-notice" role="status" hidden>Browser storage is unavailable, so your changes will not be saved after you close this page.</div>
+    <div id="alerts" class="alerts-container" aria-live="polite"></div>
+    <section class="summary-grid" aria-label="Daily summary">
+      <article class="summary-card"><span>Total energy</span><strong id="totalEnergy">0.000 kWh</strong></article>
+      <article class="summary-card"><span>Estimated bill</span><strong id="estimatedBill">Tk 0.00</strong></article>
+      <article class="summary-card"><span>Demand vs limit</span><strong id="demandLimit">0 / 0 W</strong><small id="limitChip" class="limit-chip"></small></article>
+      <article class="summary-card"><span>Appliances</span><strong id="applianceCount">0</strong></article>
+    </section>
+
+    <div class="dashboard-grid">
+      <section class="card appliance-panel" aria-labelledby="applianceHeading">
+        <div class="card-heading">
+          <div><p class="eyebrow">Process inventory</p><h1 id="applianceHeading">Appliances</h1></div>
+          <div class="button-row">
+            <button id="presetButton" class="button secondary" type="button">Load preset</button>
+            <button id="clearButton" class="button danger-ghost" type="button">Clear all</button>
+          </div>
+        </div>
+
+        <form id="applianceForm" novalidate>
+          <input id="editId" type="hidden">
+          <div class="form-grid">
+            <div class="field">
+              <label for="applianceName">Appliance name</label>
+              <input id="applianceName" type="text" maxlength="50" placeholder="e.g. Refrigerator" autocomplete="off">
+              <span id="nameError" class="field-error"></span>
+            </div>
+            <div class="field">
+              <label for="applianceWatts">Power rating (W, whole number 1–100000)</label>
+              <input id="applianceWatts" type="number" min="1" max="100000" step="1" placeholder="150">
+              <span id="wattsError" class="field-error"></span>
+            </div>
+            <div class="field">
+              <label for="applianceHours">Operating hours per day (whole number 1–24)</label>
+              <input id="applianceHours" type="number" min="1" max="24" step="1" placeholder="8">
+              <span id="hoursError" class="field-error"></span>
+            </div>
+            <div class="field">
+              <label for="appliancePriority">Priority</label>
+              <select id="appliancePriority">
+                <option>Essential</option>
+                <option selected>Normal</option>
+                <option>Low</option>
+              </select>
+              <span id="priorityError" class="field-error"></span>
+            </div>
+            <div class="field">
+              <label for="applianceStart">Start hour (whole number 0–23)</label>
+              <input id="applianceStart" type="number" min="0" max="23" step="1" value="0">
+              <span id="startError" class="field-error"></span>
+            </div>
+            <div class="field form-action">
+              <button id="submitAppliance" class="button primary" type="submit">Add appliance</button>
+              <button id="cancelEdit" class="button secondary" type="button" hidden>Cancel edit</button>
+            </div>
+          </div>
+          <p id="formStatus" class="live-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <div id="emptyAppliances" class="empty-state" hidden>
+          <strong>No appliances yet</strong>
+          <span>Add one above or load the typical-home preset.</span>
+        </div>
+        <div class="table-wrap" id="tableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Watts</th>
+                <th>Hours</th>
+                <th>Priority</th>
+                <th>Start</th>
+                <th><button id="sortEnergy" class="sort-button" type="button">Energy ↕</button></th>
+                <th><button id="sortCost" class="sort-button" type="button">Cost ↕</button></th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="applianceTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="card settings-panel" aria-labelledby="settingsHeading">
+        <p class="eyebrow">Limited resource</p>
+        <h2 id="settingsHeading">System settings</h2>
+        <div class="field">
+          <label for="powerLimit">Power limit (W) = CPU/RAM limit</label>
+          <input id="powerLimit" type="number" min="1" max="100000" step="1" value="3000">
+          <span id="limitError" class="field-error"></span>
+        </div>
+        <div class="field">
+          <label for="tariff">Tariff (per kWh)</label>
+          <input id="tariff" type="number" min="0.01" max="100000" step="0.01" value="8">
+          <span id="tariffError" class="field-error"></span>
+        </div>
+        <div class="field">
+          <label for="currencyLabel">Currency label</label>
+          <input id="currencyLabel" type="text" maxlength="12" value="BDT / Tk">
+          <span id="currencyError" class="field-error"></span>
+        </div>
+        <div class="field">
+          <label for="algorithmSelect">Scheduling algorithm</label>
+          <select id="algorithmSelect">
+            <option value="priority">Priority Scheduling</option>
+            <option value="sjf">Shortest Job First (SJF)</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <label class="switch-label" for="agingToggle">
+            <span>Aging</span>
+            <span class="switch">
+              <input id="agingToggle" type="checkbox">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+        <div class="field">
+          <label for="agingRate">Aging every N waiting hours</label>
+          <input id="agingRate" type="number" min="1" max="24" step="1" value="3">
+          <span id="agingError" class="field-error"></span>
+          <span id="agingHelper" class="field-helper">Off: waiting appliances keep their original rank.</span>
+        </div>
+        <div class="suggestion-box" id="suggestionBox">
+          <strong>Suggested algorithm</strong>
+          <p id="suggestionText">Add appliances to receive a suggestion.</p>
+        </div>
+      </aside>
+    </div>
+
+    <section class="card simulation-panel" aria-labelledby="simulationHeading">
+      <div class="card-heading">
+        <div><p class="eyebrow">Preemptive timeline</p><h2 id="simulationHeading">Timeline (Gantt chart)</h2></div>
+        <div class="button-row controls">
+          <button id="runButton" class="button primary" type="button">Run simulation</button>
+          <button id="playButton" class="button secondary" type="button" disabled>▶ Play</button>
+          <button id="pauseButton" class="button secondary" type="button" disabled>Ⅱ Pause</button>
+          <button id="stepButton" class="button secondary" type="button" disabled>Step</button>
+          <button id="skipButton" class="button secondary" type="button" disabled>Skip to end</button>
+          <button id="resetButton" class="button secondary" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="playback-bar">
+        <label for="speedSelect">Speed</label>
+        <select id="speedSelect">
+          <option value="1600">Slow</option>
+          <option value="800" selected>Normal</option>
+          <option value="350">Fast</option>
+        </select>
+        <div class="hour-display">Hour <strong id="currentHour">—</strong> / 23</div>
+      </div>
+      <div id="timelineEmpty" class="empty-state"><strong>Ready to schedule</strong><span>Run a simulation to see the hourly timeline.</span></div>
+      <div id="timelineContent" hidden>
+        <div class="timeline-table-wrap">
+          <table class="timeline-table">
+            <thead><tr id="timelineHeader"></tr></thead>
+            <tbody id="timelineBody"></tbody>
+          </table>
+        </div>
+        <div class="timeline-legend" aria-label="Timeline state legend">
+          <span><i class="legend-on"></i> ON</span>
+          <span><i class="legend-waiting"></i> WAITING</span>
+          <span><i class="legend-finished"></i> FINISHED</span>
+          <span><i class="legend-idle"></i> NOT_STARTED</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="charts-grid" aria-label="Charts">
+      <article class="card chart-card wide"><div class="card-heading"><h2>Power used, demanded and limit</h2></div><div class="chart-wrap"><canvas id="powerChart"></canvas><div id="powerEmpty" class="chart-empty" hidden></div></div><p id="powerFallback" class="chart-fallback" hidden>Charts need an internet connection (Chart.js could not be loaded). All tables and statistics still work.</p></article>
+      <article class="card chart-card wide"><div class="card-heading"><h2>Energy and cost per appliance</h2></div><div class="chart-wrap"><canvas id="energyChart"></canvas><div id="energyEmpty" class="chart-empty" hidden></div></div><p id="energyFallback" class="chart-fallback" hidden>Charts need an internet connection (Chart.js could not be loaded). All tables and statistics still work.</p></article>
+    </section>
+
+    <section class="card statistics-panel" aria-labelledby="statisticsHeading">
+      <p class="eyebrow">Chosen algorithm</p>
+      <h2 id="statisticsHeading">Simulation statistics</h2>
+      <div id="statisticsGrid" class="statistics-grid">
+        <div class="stat"><span>Average waiting time</span><strong id="statWait">—</strong></div>
+        <div class="stat"><span>Total shed hours</span><strong id="statShed">—</strong></div>
+        <div class="stat"><span>Essential uptime</span><strong id="statEssential">—</strong></div>
+        <div class="stat"><span>Demanded energy served</span><strong id="statDemand">—</strong></div>
+        <div class="stat"><span>Fully completed</span><strong id="statCompleted">—</strong></div>
+        <div class="stat"><span>Energy delivered</span><strong id="statDelivered">—</strong></div>
+        <div class="stat"><span>Estimated cost</span><strong id="statCost">—</strong></div>
+        <div class="stat"><span>Algorithm</span><strong id="statAlgorithm">—</strong></div>
+        <div class="stat"><span>Unfinished hours</span><strong id="statUnfinished">—</strong></div>
+      </div>
+      <div class="table-wrap appliance-results-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Priority</th><th>Needed h</th><th>Powered h</th><th>Waited h</th><th>Result</th></tr></thead>
+          <tbody id="perApplianceBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card comparison-panel" aria-labelledby="comparisonHeading">
+      <div class="card-heading">
+        <div><p class="eyebrow">A fair side-by-side run</p><h2 id="comparisonHeading">Compare Priority vs SJF</h2></div>
+        <button id="compareButton" class="button secondary" type="button">Run comparison</button>
+      </div>
+      <div id="comparisonEmpty" class="empty-state"><strong>No comparison yet</strong><span>Add appliances and run the comparison.</span></div>
+      <div id="comparisonContent" hidden>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metric</th><th>Priority Scheduling</th><th>SJF</th><th>Winner</th></tr></thead>
+            <tbody id="comparisonBody"></tbody>
+          </table>
+        </div>
+        <div class="chart-wrap small"><canvas id="comparisonChart"></canvas></div>
+        <p id="comparisonFallback" class="chart-fallback" hidden>Charts need an internet connection (Chart.js could not be loaded). All tables and statistics still work.</p>
+      </div>
+    </section>
+
+    <section class="card log-panel" aria-labelledby="logHeading">
+      <div class="card-heading">
+        <div><p class="eyebrow">Scheduler events</p><h2 id="logHeading">Event log</h2></div>
+        <button id="clearLogButton" class="button secondary" type="button">Clear log</button>
+      </div>
+      <div id="eventLog" class="event-log" role="log" aria-live="polite">
+        <p class="log-empty">No events recorded.</p>
+      </div>
+    </section>
+
+    <section class="card how-panel" aria-labelledby="howHeading">
+      <p class="eyebrow">Operating system concepts</p>
+      <h2 id="howHeading">How it works</h2>
+      <div class="how-grid">
+        <article><h3>Processes and resources</h3><p>An appliance behaves like a process. Operating hours are burst time, priority is process priority, and start hour is arrival time. The power limit is the limited CPU/RAM-style resource.</p></article>
+        <article><h3>Priority Scheduling</h3><p>Used for shortage and essentials-first cases. Rank Essential, Normal, then Low; ties use shorter remaining hours, earlier start, and name. It protects important loads but low-priority appliances may starve.</p></article>
+        <article><h3>SJF</h3><p>Used for efficiency and equal-priority loads. A preemptive shortest remaining-hours ranking tends to finish more jobs and reduce average waiting time. Long jobs may starve, but aging helps.</p></article>
+        <article><h3>Load shedding and aging</h3><p>At each hour, ready appliances are ranked, and only those that fit the remaining watts run. Every skipped appliance is shed. Aging raises waiting Priority levels or reduces effective remaining hours in SJF after every N waiting hours.</p></article>
+      </div>
+    </section>
+
+    <section class="card export-panel" aria-label="Export and print">
+      <div><p class="eyebrow">Take results with you</p><h2>Export & print</h2></div>
+      <div class="button-row">
+        <button id="exportJson" class="button secondary" type="button">Export JSON</button>
+        <button id="exportCsv" class="button secondary" type="button">Export CSV</button>
+        <button id="printButton" class="button primary" type="button">Print summary</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="ariaStatus" class="sr-only" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
